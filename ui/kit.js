@@ -787,7 +787,7 @@
                 'faint',
                 unreachable
                     ? 'Whether Calico is here could not be checked, which is not the same as it being absent. ' + (summary.error || '')
-                    : 'This cluster does not serve the crd.projectcalico.org kinds every Calico install has, so its pod network and network policy come from something else.',
+                    : 'No calico-node runs here, or the cluster does not serve Calico’s IP pools, so its pod network and network policy come from something else.',
             ),
         );
         if (summary && summary.requirements && summary.requirements.length) {

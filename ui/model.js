@@ -4,15 +4,19 @@
 // and which workloads each one selects. Read once per poll through the
 // k8sdockside bridge and worked out here, so the pages only have to draw.
 //
-// Everything is read from the crd.projectcalico.org/v1 objects every Calico
-// install has, not the aggregated projectcalico.org/v3 API, which needs the
-// Calico API server. Addresses are BigInts: an IPv6 pool is as ordinary as an
+// Calico keeps its objects in one of two API groups. Clusters with the Calico
+// API server, or without any, hold them in crd.projectcalico.org/v1; newer
+// installs, and clusters that have been migrated, hold them in native
+// projectcalico.org/v3 custom resources. The fields are the same in both, so
+// load() finds out which group is in use and everything after that is shared.
+// Addresses are BigInts: an IPv6 pool is as ordinary as an
 // IPv4 one, and a /64 does not fit in a double.
 (function () {
     'use strict';
 
     var S = window.CalicoSelector;
     var G = 'crd.projectcalico.org';
+    var NATIVE = 'projectcalico.org';
     var OP = 'operator.tigera.io';
 
     var KINDS = {
@@ -43,6 +47,7 @@
         apiServers: 'crd:apiservers.' + OP,
         whiskers: 'crd:whiskers.' + OP,
         goldmanes: 'crd:goldmanes.' + OP,
+        migrations: 'crd:datastoremigrations.migration.' + NATIVE,
         knps: 'networkpolicies',
         pods: 'pods',
         nodes: 'nodes',
@@ -380,15 +385,84 @@
         'installations', 'tigeraStatus', 'apiServers', 'whiskers', 'goldmanes', 'nodes', 'namespaces', 'pods',
     ];
 
+    // The kinds Calico itself stores, by their crd.projectcalico.org name.
+    var STORED = Object.keys(KINDS).filter(function (key) {
+        return endsWith(KINDS[key], '.' + G);
+    });
+
+    function endsWith(text, end) {
+        return text.slice(-end.length) === end;
+    }
+
+    // The same kind in the other group. Only the IPAM configuration was renamed.
+    function nativeKind(kind) {
+        return kind.slice(0, -G.length).replace(/^crd:ipamconfigs\./, 'crd:ipamconfigurations.') + NATIVE;
+    }
+
+    var STORED_KINDS = {};
+    STORED.forEach(function (key) {
+        STORED_KINDS[key] = { v1: KINDS[key], v3: nativeKind(KINDS[key]) };
+    });
+
+    // Points KINDS, which the pages open and match objects by, at one group.
+    function useGroup(native) {
+        STORED.forEach(function (key) {
+            KINDS[key] = STORED_KINDS[key][native ? 'v3' : 'v1'];
+        });
+        POLICY_KINDS.np.kind = KINDS.nps;
+        POLICY_KINDS.gnp.kind = KINDS.gnps;
+        POLICY_KINDS.snp.kind = KINDS.snps;
+        POLICY_KINDS.sgnp.kind = KINDS.sgnps;
+        POLICY_KINDS.sknp.kind = KINDS.sknps;
+    }
+
+    // A kind in whichever group is in use, so an object opened from a table of
+    // the other group is still recognised.
+    function currentKind(kind) {
+        for (var i = 0; i < STORED.length; i++) {
+            var both = STORED_KINDS[STORED[i]];
+            if (kind === both.v1 || kind === both.v3) return KINDS[STORED[i]];
+        }
+        return kind;
+    }
+
+    // Whether Calico works from the native projectcalico.org objects.
+    //
+    // Both groups being served does not say so: the Calico API server serves
+    // projectcalico.org from the crd.projectcalico.org objects. The older group
+    // is therefore preferred, except after a migration, which leaves the old
+    // objects behind, no longer updated, until somebody cleans them up.
+    function usesNative(sdk) {
+        function read(kind) {
+            return soft(sdk.list({ kind: kind, namespace: '' }));
+        }
+        return Promise.all([read(STORED_KINDS.pools.v1), read(KINDS.migrations)]).then(function (got) {
+            if (!got[0].ok) {
+                return read(STORED_KINDS.pools.v3).then(function (pools) {
+                    return pools.ok;
+                });
+            }
+            return got[1].items.some(function (m) {
+                var phase = dig(m, 'status.phase');
+                return phase === 'Converged' || phase === 'Complete';
+            });
+        });
+    }
+
     // Reads everything the pages need, each kind on its own: a cluster
     // without the operator, the staged kinds or BGP still gets the rest.
     function load(sdk) {
-        return Promise.all(
-            READS.map(function (key) {
-                return soft(sdk.list({ kind: KINDS[key], namespace: '' }));
-            }),
-        ).then(function (got) {
-            var raw = {};
+        var native = false;
+        return usesNative(sdk).then(function (answer) {
+            native = answer;
+            useGroup(native);
+            return Promise.all(
+                READS.map(function (key) {
+                    return soft(sdk.list({ kind: KINDS[key], namespace: '' }));
+                }),
+            );
+        }).then(function (got) {
+            var raw = { native: native };
             READS.forEach(function (key, i) {
                 raw[key] = got[i];
             });
@@ -402,6 +476,8 @@
         var model = {
             installed: raw.pools.ok,
             missing: raw.pools.error,
+            // Whether the objects are native projectcalico.org/v3 resources.
+            native: raw.native === true,
             served: {},
             errors: {},
             sig: READS.map(function (k) {
@@ -1587,6 +1663,7 @@
     }
 
     function policyForRef(model, kind, namespace, name) {
+        kind = currentKind(kind);
         for (var i = 0; i < model.policies.length; i++) {
             var p = model.policies[i];
             if (p.ref.kind === kind && p.rawName === name && (p.namespace || '') === (namespace || '')) return p;

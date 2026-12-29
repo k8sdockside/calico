@@ -35,8 +35,14 @@ https://github.com/k8sdockside/calico.git
 
 ## What it reads, and what it may change
 
-It reads the `crd.projectcalico.org` kinds every Calico install has (not the
-aggregated `projectcalico.org/v3` API), the `operator.tigera.io` kinds when the
+Calico keeps its objects either in `crd.projectcalico.org/v1` or, in newer
+installs and after a migration, in native `projectcalico.org/v3` custom
+resources. The plugin's own pages find out which one the cluster uses and read
+that. The tables come from the manifest, which cannot choose, so the most used
+ones are listed twice: the ones marked (v3) are for the native resources. The
+rest are under the cluster's custom resources.
+
+It also reads the `operator.tigera.io` kinds when the
 operator is used, and Pods, Nodes, Namespaces, Services, NetworkPolicies and
 Events. Selectors are evaluated in the page with a port of Calico's own parser.
 
@@ -57,7 +63,7 @@ It asks for three changes, and the app shows each before it is made:
   to Whisker's port, when a Kubernetes policy guards it (Calico 3.30–3.31).
   From 3.32 the page shows a Calico policy to apply yourself.
 
-It never writes `crd.projectcalico.org` objects.
+It never writes Calico's own policy, IPAM or BGP objects.
 
 ## Layout
 

@@ -2,7 +2,7 @@
     "$schema": "https://raw.githubusercontent.com/k8sdockside/k8sdockside/main/docs/plugin.schema.json",
     "id": "calico",
     "name": "Calico",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "minAppVersion": "0.1.36",
     "tagline": "pod networking, IPAM and network policy",
     "icon": "shield",
@@ -17,12 +17,13 @@
     ],
     "description": "Calico gives every pod an address from its IP pools, routes between nodes over BGP or a VXLAN/IPIP overlay, and enforces network policy — Calico's own, tiered, and Kubernetes NetworkPolicies — in iptables, nftables or eBPF.\n\nStart with the Policy board: every tier as a lane in the order Calico evaluates it, each policy as a card with its rules as coloured pips and the workloads it selects. Open a policy to read it rule by rule, or switch to Trace to follow one pod's traffic through the tiers to where it is allowed or dropped. Namespaces that no policy protects are listed with an Isolate button.\n\nIP address management maps every IPAM block by the node it belongs to and how full it is, down to who holds each address; Routing & BGP draws the node mesh, route reflectors and external peers. Flow logs reads Whisker (Calico 3.30+): who talks to whom, what is denied and by which policy, flow by flow. Pods, IP pools and policies also get a Calico panel in their detail view. The pages ask for three changes only — a default-deny NetworkPolicy, turning on Whisker and Goldmane, and a NetworkPolicy that lets the API server reach Whisker — and you see each before it is made.",
     "requires": [
-        { "kind": "crd:ippools.crd.projectcalico.org", "label": "IP pools" },
-        { "kind": "crd:ipamblocks.crd.projectcalico.org", "label": "IPAM blocks" },
-        { "kind": "crd:blockaffinities.crd.projectcalico.org", "label": "Block affinities" },
-        { "kind": "crd:felixconfigurations.crd.projectcalico.org", "label": "Felix configuration" },
-        { "kind": "crd:networkpolicies.crd.projectcalico.org", "label": "Calico network policies" },
-        { "kind": "crd:globalnetworkpolicies.crd.projectcalico.org", "label": "Global network policies" },
+        { "kind": "pods", "label": "calico-node pods", "selector": "k8s-app in (calico-node,canal)" },
+        { "kind": "crd:ippools.crd.projectcalico.org", "label": "IP pools", "optional": true },
+        { "kind": "crd:ipamblocks.crd.projectcalico.org", "label": "IPAM blocks", "optional": true },
+        { "kind": "crd:blockaffinities.crd.projectcalico.org", "label": "Block affinities", "optional": true },
+        { "kind": "crd:felixconfigurations.crd.projectcalico.org", "label": "Felix configuration", "optional": true },
+        { "kind": "crd:networkpolicies.crd.projectcalico.org", "label": "Calico network policies", "optional": true },
+        { "kind": "crd:globalnetworkpolicies.crd.projectcalico.org", "label": "Global network policies", "optional": true },
         { "kind": "crd:tiers.crd.projectcalico.org", "label": "Tiers (3.28+)", "optional": true },
         { "kind": "crd:stagednetworkpolicies.crd.projectcalico.org", "label": "Staged network policies", "optional": true },
         { "kind": "crd:stagedglobalnetworkpolicies.crd.projectcalico.org", "label": "Staged global network policies", "optional": true },
@@ -46,7 +47,32 @@
         { "kind": "crd:goldmanes.operator.tigera.io", "label": "Goldmane (3.30+)", "optional": true }
     ],
     "ui": {
-        "kinds": ["pods", "nodes", "namespaces", "services", "networkpolicies", "events"],
+        "kinds": [
+            "pods", "nodes", "namespaces", "services", "networkpolicies", "events",
+            "crd:datastoremigrations.migration.projectcalico.org",
+            "crd:ippools.projectcalico.org",
+            "crd:ipamblocks.projectcalico.org",
+            "crd:blockaffinities.projectcalico.org",
+            "crd:felixconfigurations.projectcalico.org",
+            "crd:networkpolicies.projectcalico.org",
+            "crd:globalnetworkpolicies.projectcalico.org",
+            "crd:tiers.projectcalico.org",
+            "crd:stagednetworkpolicies.projectcalico.org",
+            "crd:stagedglobalnetworkpolicies.projectcalico.org",
+            "crd:stagedkubernetesnetworkpolicies.projectcalico.org",
+            "crd:bgpconfigurations.projectcalico.org",
+            "crd:bgppeers.projectcalico.org",
+            "crd:bgpfilters.projectcalico.org",
+            "crd:caliconodestatuses.projectcalico.org",
+            "crd:clusterinformations.projectcalico.org",
+            "crd:ipamconfigurations.projectcalico.org",
+            "crd:ipamhandles.projectcalico.org",
+            "crd:ipreservations.projectcalico.org",
+            "crd:networksets.projectcalico.org",
+            "crd:globalnetworksets.projectcalico.org",
+            "crd:hostendpoints.projectcalico.org",
+            "crd:kubecontrollersconfigurations.projectcalico.org"
+        ],
         "write": true,
         "services": [
             {
@@ -101,6 +127,13 @@
         { "id": "felix-configuration", "label": "Felix configuration", "icon": "chip", "kind": "crd:felixconfigurations.crd.projectcalico.org" },
         { "id": "kube-controllers-configuration", "label": "kube-controllers configuration", "icon": "settings", "kind": "crd:kubecontrollersconfigurations.crd.projectcalico.org" },
         { "id": "cluster-information", "label": "Cluster information", "icon": "info", "kind": "crd:clusterinformations.crd.projectcalico.org" },
+        { "id": "network-policies-v3", "label": "Network policies (v3)", "icon": "shield", "kind": "crd:networkpolicies.projectcalico.org" },
+        { "id": "global-network-policies-v3", "label": "Global network policies (v3)", "icon": "globe", "kind": "crd:globalnetworkpolicies.projectcalico.org" },
+        { "id": "tiers-v3", "label": "Tiers (v3)", "icon": "priority", "kind": "crd:tiers.projectcalico.org" },
+        { "id": "ip-pools-v3", "label": "IP pools (v3)", "icon": "database", "kind": "crd:ippools.projectcalico.org" },
+        { "id": "bgp-peers-v3", "label": "BGP peers (v3)", "icon": "share", "kind": "crd:bgppeers.projectcalico.org" },
+        { "id": "felix-configuration-v3", "label": "Felix configuration (v3)", "icon": "chip", "kind": "crd:felixconfigurations.projectcalico.org" },
+
         { "id": "installation", "label": "Operator installation", "icon": "rocket", "kind": "crd:installations.operator.tigera.io" },
         { "id": "tigera-status", "label": "Operator status", "icon": "check", "kind": "crd:tigerastatuses.operator.tigera.io" },
         { "id": "api-server", "label": "Calico API server (operator)", "icon": "webhook", "kind": "crd:apiservers.operator.tigera.io" },
@@ -177,6 +210,15 @@
             "query": "sum by (node) (ipam_allocations_in_use{ippool=\"$name\"})"
         },
         {
+            "id": "pool-in-use-v3",
+            "label": "Addresses in use",
+            "attach": "crd:ippools.projectcalico.org",
+            "unit": "count",
+            "legend": "node",
+            "description": "This pool's addresses in use, per node, from calico-kube-controllers.",
+            "query": "sum by (node) (ipam_allocations_in_use{ippool=\"$name\"})"
+        },
+        {
             "id": "node-ipam",
             "label": "Calico addresses in use",
             "attach": "nodes",
@@ -189,11 +231,17 @@
     "sections": [
         { "id": "pod", "label": "Calico", "kind": "pods", "entry": "pod.html", "height": 240 },
         { "id": "policy", "label": "Calico", "kind": "crd:networkpolicies.crd.projectcalico.org", "entry": "policy.html", "height": 360 },
+        { "id": "policy-v3", "label": "Calico", "kind": "crd:networkpolicies.projectcalico.org", "entry": "policy.html", "height": 360 },
         { "id": "global-policy", "label": "Calico", "kind": "crd:globalnetworkpolicies.crd.projectcalico.org", "entry": "policy.html", "height": 360 },
+        { "id": "global-policy-v3", "label": "Calico", "kind": "crd:globalnetworkpolicies.projectcalico.org", "entry": "policy.html", "height": 360 },
         { "id": "k8s-policy", "label": "Calico", "kind": "networkpolicies", "entry": "policy.html", "height": 360 },
         { "id": "staged-policy", "label": "Calico", "kind": "crd:stagednetworkpolicies.crd.projectcalico.org", "entry": "policy.html", "height": 360 },
+        { "id": "staged-policy-v3", "label": "Calico", "kind": "crd:stagednetworkpolicies.projectcalico.org", "entry": "policy.html", "height": 360 },
         { "id": "staged-global-policy", "label": "Calico", "kind": "crd:stagedglobalnetworkpolicies.crd.projectcalico.org", "entry": "policy.html", "height": 360 },
+        { "id": "staged-global-policy-v3", "label": "Calico", "kind": "crd:stagedglobalnetworkpolicies.projectcalico.org", "entry": "policy.html", "height": 360 },
         { "id": "staged-k8s-policy", "label": "Calico", "kind": "crd:stagedkubernetesnetworkpolicies.crd.projectcalico.org", "entry": "policy.html", "height": 360 },
-        { "id": "ippool", "label": "Addresses", "kind": "crd:ippools.crd.projectcalico.org", "entry": "ippool.html", "height": 320 }
+        { "id": "staged-k8s-policy-v3", "label": "Calico", "kind": "crd:stagedkubernetesnetworkpolicies.projectcalico.org", "entry": "policy.html", "height": 360 },
+        { "id": "ippool", "label": "Addresses", "kind": "crd:ippools.crd.projectcalico.org", "entry": "ippool.html", "height": 320 },
+        { "id": "ippool-v3", "label": "Addresses", "kind": "crd:ippools.projectcalico.org", "entry": "ippool.html", "height": 320 }
     ]
 }

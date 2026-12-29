@@ -427,7 +427,10 @@
         );
 
         var api = model.components.apiserver;
-        list.push(
+        // With native projectcalico.org/v3 resources there is no API server to
+        // miss: Kubernetes serves the kinds itself.
+        if (model.native && !api.pods.length) list.push(feature('Calico API', 'api', 'on', 'Native v3', 'Kubernetes serves projectcalico.org/v3 itself', { noSwitch: true }));
+        else list.push(
             feature(
                 'Calico API server',
                 'api',
@@ -912,7 +915,7 @@
                 'ov-story',
                 unreachable
                     ? 'Whether Calico is here could not be checked, which is not the same as it being absent. ' + (summary.error || '')
-                    : 'This cluster does not serve the crd.projectcalico.org kinds every Calico install has, so its pod network and network policy come from another CNI — or from nothing at all.',
+                    : 'No calico-node runs here, or the cluster does not serve Calico’s IP pools, so its pod network and network policy come from another CNI — or from nothing at all.',
             ),
         );
         if (summary && summary.requirements.length) main.appendChild(K.requirementList(summary.requirements));
